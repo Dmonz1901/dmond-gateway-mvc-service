@@ -1,0 +1,136 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  labels:
+    run: gm-rcm-kowl-service-deployment
+  name: gm-rcm-kowl-service-deployment
+  namespace: gm-rcm-uat
+spec:
+  progressDeadlineSeconds: 600
+  replicas: 2
+  revisionHistoryLimit: 10
+  selector:
+    matchLabels:
+      run: gm-rcm-kowl-service-deployment
+  strategy:
+    rollingUpdate:
+      maxSurge: 50%
+      maxUnavailable: 0%
+    type: RollingUpdate
+  template:
+    metadata:
+      creationTimestamp: null
+      labels:
+        run: gm-rcm-kowl-service-deployment
+    spec:
+      volumes:
+        - name: secrets-kafka-tls-truststore
+          secret:
+            secretName: gm-rcm-kowl
+            items:
+              - key: kafka-tls-truststore
+                path: kafka-tls-truststore.pem
+            defaultMode: 420
+        - name: secrets-kafka-tls-keystore
+          secret:
+            secretName: gm-rcm-kowl
+            items:
+              - key: kafka-tls-keystore
+                path: kafka-tls-keystore.pem
+            defaultMode: 420
+      containers:
+        - resources:
+            limits:
+              cpu: 200m
+              memory: 512Mi
+            requests:
+              cpu: 100m
+              memory: 256Mi
+          readinessProbe:
+            httpGet:
+              path: /admin/health
+              port: http
+              scheme: HTTP
+            initialDelaySeconds: 10
+            timeoutSeconds: 1
+            periodSeconds: 10
+            successThreshold: 1
+            failureThreshold: 50
+          terminationMessagePath: /dev/termination-log
+          name: kowl
+          livenessProbe:
+            httpGet:
+              path: /admin/health
+              port: http
+              scheme: HTTP
+            timeoutSeconds: 1
+            periodSeconds: 10
+            successThreshold: 1
+            failureThreshold: 50
+          env:
+            - name: KAFKA_BROKERS
+              value: '100.127.169.212:9092,100.127.169.213:9092,100.127.169.214:9092'
+            - name: SERVER_LISTENPORT
+              value: '8080'
+            - name: SERVER_BASEPATH
+              value: /gm-rcm-kowl
+            - name: SERVER_SETBASEPATHFROMXFORWARDEDPREFIX
+              value: 'true'
+            - name: SERVER_STRIPPREFIX
+              value: 'true'
+            - name: SERVER_GRACEFULSHUTDOWNTIMEOUT
+              value: 30s
+            - name: KAFKA_CLIENTID
+              value: kowl
+            - name: KAFKA_SASL_ENABLED
+              value: 'true'
+            - name: KAFKA_SASL_MECHANISM
+              value: PLAIN
+            - name: KAFKA_SASL_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: gm-rcm-kowl
+                  key: kafka-sasl-username
+            - name: KAFKA_SASL_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: gm-rcm-kowl
+                  key: kafka-sasl-password
+            - name: KAFKA_TLS_ENABLED
+              value: 'true'
+            - name: KAFKA_TLS_CAFILEPATH
+              value: /etc/kowl/secrets/kafka-tls-truststore.pem
+            - name: KAFKA_TLS_CERTFILEPATH
+              value: /etc/kowl/secrets/kafka-tls-keystore.pem
+            - name: KAFKA_TLS_INSECURESKIPTLSVERIFY
+              value: 'true'
+            - name: CONSOLE_TOPICDOCUMENTATION_ENABLED
+              value: 'false'
+            - name: ANALYTICS_ENABLED
+              value: 'false'
+            - name: LOGGER_LEVEL
+              value: info
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+          imagePullPolicy: IfNotPresent
+          volumeMounts:
+            - name: secrets-kafka-tls-truststore
+              readOnly: true
+              mountPath: /etc/kowl/secrets/kafka-tls-truststore.pem
+              subPath: kafka-tls-truststore.pem
+            - name: secrets-kafka-tls-keystore
+              readOnly: true
+              mountPath: /etc/kowl/secrets/kafka-tls-keystore.pem
+              subPath: kafka-tls-keystore.pem
+          terminationMessagePolicy: File
+          image: 'kcshbr83.kcs/docker-hub/redpandadata/console:v2.6.1'
+      restartPolicy: Always
+      terminationGracePeriodSeconds: 30
+      dnsPolicy: ClusterFirst
+      securityContext: {}
+      imagePullSecrets:
+        - name: regcred
+      schedulerName: default-scheduler
+status: {}

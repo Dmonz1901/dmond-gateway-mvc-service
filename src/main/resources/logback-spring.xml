@@ -1,0 +1,94 @@
+<configuration>
+
+    <include resource="org/springframework/boot/logging/logback/base.xml"/>
+
+    <springProperty scope="context" name="app-name" source="spring.application.name"/>
+    <springProperty scope="context" name="team" source="app.team"/>
+    <springProperty scope="context" name="suffix" source="app.suffix"/>
+
+    <contextName>${HOSTNAME}</contextName>
+
+    <appender name="STDOUT" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder class="net.logstash.logback.encoder.LoggingEventCompositeJsonEncoder">
+            <providers>
+                <timestamp>
+                    <fieldName>Timestamp/UTC</fieldName>
+                    <timeZone>UTC</timeZone>
+                </timestamp>
+
+                <!-- ดึง UUID จาก MDC -->
+                <mdc/>
+
+                <message>
+                    <fieldName>customMessage</fieldName>
+                </message>
+
+                <logLevel>
+                    <fieldName>Level</fieldName>
+                </logLevel>
+
+                <threadName>
+                    <fieldName>Thread</fieldName>
+                </threadName>
+
+                <contextName>
+                    <fieldName>ServiceName</fieldName>
+                </contextName>
+
+                <!-- ข้อมูลเพิ่มเติม -->
+                <pattern>
+                    <pattern>
+                        {
+                        "AppName": "${app-name}",
+                        "Team": "${team}",
+                        "PID": "${PID:-}"
+                        }
+                    </pattern>
+                </pattern>
+
+                <!-- ข้อมูลเกี่ยวกับ logger -->
+                <loggerName>
+                    <fieldName>Logger</fieldName>
+                </loggerName>
+
+                <!-- ข้อมูลเกี่ยวกับ caller -->
+                <callerData>
+                    <classFieldName>Class</classFieldName>
+                    <methodFieldName>Method</methodFieldName>
+                    <fileFieldName>File</fileFieldName>
+                    <lineFieldName>Line</lineFieldName>
+                </callerData>
+
+                <!-- Stack trace ถ้ามี -->
+                <stackTrace>
+                    <fieldName>StackTrace</fieldName>
+                    <throwableConverter class="net.logstash.logback.stacktrace.ShortenedThrowableConverter">
+                        <maxDepthPerThrowable>200</maxDepthPerThrowable>
+                        <maxLength>5000</maxLength>
+                        <rootCauseFirst>true</rootCauseFirst>
+                    </throwableConverter>
+                </stackTrace>
+            </providers>
+        </encoder>
+    </appender>
+
+    <!-- Root logger configuration -->
+    <root level="DEBUG">
+        <appender-ref ref="STDOUT"/>
+    </root>
+
+    <!-- Custom logger for application-specific logging -->
+    <logger name="krungthai.gm" level="INFO" additivity="false">
+        <appender-ref ref="STDOUT"/>
+    </logger>
+
+    <!-- Additional loggers -->
+    <logger name="root" level="warn" additivity="false">
+        <appender-ref ref="STDOUT"/>
+    </logger>
+
+    <logger name="org.springframework.security" level="ERROR" additivity="false">
+        <appender-ref ref="STDOUT"/>
+    </logger>
+
+</configuration>

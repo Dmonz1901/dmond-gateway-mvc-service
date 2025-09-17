@@ -1,0 +1,294 @@
+logging:
+  level:
+    root: ERROR
+    krungthai.gm.rcm.gateway.service: DEBUG
+    org.springframework.security: ERROR
+    feign.Logger: DEBUG
+    org.springframework.cloud.openfeign: DEBUG
+#  pattern:
+#    console: ${LOG_PATTERN_CONSOLE:%green(%d{HH:mm:ss.SSS}) %blue(%-5level) %red([%thread]) %yellow(%logger{15}) - %msg%n}
+
+spring:
+  application:
+    name: "gm-rcm-gateway-service"
+  datasource:
+    url: jdbc:mysql://100.127.183.22:3306/GM_RETAIL?useSSL=true&requireSSL=true&verifyServerCertificate=false
+    username: ENC(NbXjl82jxHdqr6bxll+O/0ztb/kFx5BF)
+    password: ENC(4sKUKw4SRfzdqHTg4quxTiAxH6CMJRy4)
+    hikari:
+      maximum-pool-size: 30
+      connection-timeout: 300000
+      minimum-idle: 15
+      idle-timeout: 30000
+      max-lifetime: 1800000
+      leak-detection-threshold: 60000
+      connection-test-query: SELECT 1
+  jpa:
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.MySQLDialect
+    show-sql: false
+  data:
+    redis:
+      host: localhost
+      port: 6379
+      timeout: 1000ms
+      hash:
+        me-user-account:
+          prefix: "GM_RETAIL:AUTH:MeUserAccount:"
+          ttl: 86400
+        customer-details:
+          prefix: "GM_RETAIL:CustomerDetails:"
+        message:
+          prefix: "GM_RETAIL:SYSTEM:Message"
+        constant:
+          prefix: "GM_RETAIL:SYSTEM:Constant"
+        change-date:
+          prefix: "GM_RETAIL:SYSTEM:Date"
+        oauth2:
+          prefix: "GM_RETAIL:oauth2"
+  security:
+    oauth2:
+      client-id: ENC(cm1zIIGYNByiFGfama60T9II0ktBgk4a)
+      client-secret: ENC(e7B7yrQeQwAxZsAfQRXh7pQW755V3lxqpw/EVCvqDQ0=)
+      responseType: code
+      scope: openid
+      redirect-uri: http://localhost:9000/krungthai-gm-rcm-oauth2-service/callback
+      resource-server:
+        jwt:
+          issuer-uri: http://localhost:9000/krungthai-gm-rcm-oauth2-service
+        opaque:
+          introspection-uri: http://localhost:9000/krungthai-gm-rcm-oauth2-service/oauth2/introspect
+  cloud:
+    openfeign:
+      client:
+        config:
+          default:
+            logger-level: full
+            connectTimeout: 30000
+            readTimeout: 300000
+
+management:
+  health:
+    redis:
+      enabled: false
+  endpoint:
+    health:
+      show-details: always
+
+jasypt:
+  encryptor:
+    password: gm-retail-encrypt-pwd
+    algorithm: PBEWITHMD5ANDDES
+    iv-generator-classname: org.jasypt.iv.NoIvGenerator
+
+server:
+  port: 8000
+  servlet.context-path: /krungthai-gm-rcm-gateway-service
+
+app:
+  suffix: gm-rcm-gateway-service
+  team: gm-retail
+  cryptographer:
+    pass-phrase: ENC(ld6XYlKFtSQilda1oJlFVwdcZ/FCsaCG)
+  adm:
+    users:
+      - username: ENC(vGynyFRPTvnds1QETF8+dCyS+NHMiDCg)
+        roleCode: SUPER_ADMIN
+  remote:
+    endpoints:
+      api:
+        gm-rcm-adm-manage-service:
+          uri: http://localhost:8080/krungthai-gm-rcm-adm-manage-service/api
+          paths:
+            dropdown:
+              role: /dropdown/role
+            menu:
+              get-list: /menu/list
+            role:
+              get-search: /role/search
+              get-permission-id: /role/permission/id
+              create-permission: /role/permission/create
+              update-permission: /role/permission/update
+              delete: /role/delete
+            user:
+              get-me: /user/me
+              get-id: /user/id
+              get-name: /user/name
+              get-ldap: /user/search-ad-user
+              get-list: /user/list
+              get-search: /user/search
+              create: /user/create
+              update: /user/update
+              delete: /user/delete
+        gm-rcm-oauth2-service:
+          uri: http://localhost:9000/krungthai-gm-rcm-oauth2-service
+          paths:
+            auth:
+              login: /login
+              token: /oauth2/token
+              revoke: /oauth2/revoke
+              authorize: /oauth2/authorize
+        gm-rcm-stn-manage-service:
+          uri: http://localhost:9000/krungthai-gm-rcm-stn-manage-service/api
+          paths:
+            stn-manage:
+              search: /stn-setup/search
+              dropdown-search-symbol-code: /dropdown/search-symbol-code
+              id: /stn-setup/id
+              create: /stn-setup/create
+              update: /stn-setup/update
+              delete: /stn-setup/delete
+            type-note-config:
+              dropdown: /dropdown/type-note
+              search: /type-note-config/search
+              id: /type-note-config/id
+              create: /type-note-config/create
+              update: /type-note-config/update
+              delete: /type-note-config/delete
+            product-config:
+              dropdown: /dropdown/sub-product
+              search: /product-config/search
+              id: /product-config/id
+              create: /product-config/create
+              update: /product-config/update
+              delete: /product-config/delete
+            cust-type-config:
+              dropdown: /dropdown/cust-type
+              dropdown-list: /dropdown/customer-type-list
+            product-level-config:
+              dropdown: /dropdown/product-level
+            master-status-config:
+              dropdown: /dropdown/master-status
+            trade-type-by-symbol:
+              dropdown: /dropdown/trade-type-by-symbol
+            template-config:
+              get-json-template: /template-config/get-json-template
+              get-product-template: /template-config/get-product-template
+            select-options:
+              dropdown: /dropdown/get-select-options
+        gm-rcm-cbs-customer-service:
+          uri: http://localhost:9000/krungthai-gm-rcm-cbs-customer-service/api
+          paths:
+            customer-detail:
+              search: /customer-detail/search
+              cifNo: /customer-detail/cifNo
+              history: /customer-detail/history
+              get-customer-cbs: /customer-detail/get-customer-cbs
+              update: /customer-detail/update
+        gm-rcm-stn-trans-service:
+          uri: http://localhost:9000/krungthai-gm-rcm-stn-trans-service/api
+          paths:
+            stn-trans:
+              search: /stn-trans/search
+              get-trans: /stn-trans/get-stn-trans
+              get-trans-view: /stn-trans/get-stn-trans-view
+              get-map-deal-reference: /stn-trans/get-map-deal-reference
+              create-scope: /stn-trans/create-scope
+              search-symbol-summary: /stn-trans/search-symbol-summary
+              set-marketer-markup: /stn-trans/set-marketer-markup
+              marketer-trans-search: /stn-trans/marketer-trans-search
+              setup-trans-marketer: /stn-trans/setup-trans-marketer
+            deal-summary:
+              search-symbol-fo-deal-finder: /stn-trans/deal-summary/search-symbol-fo-deal-finder
+              fo-deal-search: /stn-trans/deal-summary/fo-deal-search
+              bo-deal-search: /stn-trans/deal-summary/bo-deal-search
+              acct-deal-search: /stn-trans/deal-summary/acct-deal-search
+              search-symbol-mtm: /stn-trans/deal-summary/search-symbol-mtm
+              get-stn-trans-mtm: /stn-trans/deal-summary/get-stn-trans-mtm
+              deal-summary-search: /stn-trans/deal-summary/deal-summary-search
+              get-stn-trans-cashflow: /stn-trans/deal-summary/get-stn-trans-cashflow
+            stn-transaction-redeem:
+              check-cert-status: /stn-transaction-redeem/check-cert-status
+              create: /stn-transaction-redeem/create
+              get-recalculate-summary: /stn-transaction-redeem/get-recalculate-summary
+              search-symbol-summary: /stn-transaction-redeem/search-symbol-summary
+            summary-summit:
+              get-transaction-summary: /summary-summit/get-transaction-summary
+              get-transaction-summary-view: /summary-summit/get-transaction-summary-view
+              get-transaction-summary-by-sum-id: /summary-summit/get-transaction-summary-by-sum-id
+              summary-save: /summary-summit/summary/save
+              summary-send: /summary-summit/summary/send
+              amend-save: /summary-summit/amend/save
+              amend-send: /summary-summit/amend/send
+            stn-trans-marketer:
+              search-marketer-trans-markup: /stn-trans-marketer/search-marketer-trans-markup
+              set-markup: /stn-trans-marketer/set-markup
+            stn-trans-split-margin:
+              search-split-margin: /stn-trans-split-margin/search-split-margin
+            report:
+              bo-deal-finder: /stn-trans/report/bo-deal-finder
+              fo-deal-finder: /stn-trans/report/fo-deal-finder
+              acct-deal-finder: /stn-trans/report/acct-deal-finder
+              stn-trans-cashflow: /stn-trans/report/stn-trans-cashflow
+              stn-trans-mtm: /stn-trans/report/stn-trans-mtm
+              search-symbol-summary: /stn-trans/report/search-symbol-summary
+              get-stn-trans: /stn-trans/report/get-stn-trans
+              get-stn-trans-view: /stn-trans/report/get-stn-trans-view
+              get-map-deal-reference: /stn-trans/report/get-map-deal-reference
+              search-split-margin: /stn-trans/report/search-split-margin
+        gm-rcm-constant-config-service:
+          uri: http://localhost:9000/krungthai-gm-rcm-constant-config-service/api
+          paths:
+            constant:
+              currency: /constant/ccy
+            dropdown:
+              ccy: /dropdown/ccy
+              marketer-summit: /dropdown/marketer-summit
+            app:
+              system: /app/system
+            date:
+              load-date-into-redis: /date/load-date-into-redis
+              clear-date: /date/clear-date
+              get-all-date: /date/get-all-date
+            message:
+              load-message-into-redis: /message/load-message-into-redis
+              clear-message: /message/clear-message
+              code: /message/code
+              list: /message/list
+            customer:
+              load-customer-detail-into-redis: /customer/load-customer-detail-into-redis
+              clear-customer-detail: /customer/clear-customer-detail
+              cifNo: /customer/cifNo
+              list: /customer/list
+            private-constant:
+              load-private-constant-into-redis: /private-constant/load-private-constant-into-redis
+              clear-private-constant: /private-constant/clear-private-constant
+              get-private-constant: /private-constant/get-private-constant
+              get-private-constant-redis: /private-constant/get-private-constant-redis
+            public-constant:
+              load-public-constant-into-redis: /public-constant/load-public-constant-into-redis
+              clear-public-constant: /public-constant/clear-public-constant
+              get-public-constant: /public-constant/get-public-constant
+              get-public-constant-redis: /public-constant/get-public-constant-redis
+              get-public-constant-by-keys: /public-constant/get-public-constant-by-keys
+            redis:
+              clear-all: /redis/clear-all
+              clear-me-user: /redis/clear-me-user
+              clear-oauth: /redis/clear-oauth
+        gm-rcm-provider-service:
+          uri: http://localhost:9000/krungthai-gm-rcm-provider-service/api
+          paths:
+            sync-symbol:
+              manage: /sync-symbol/manage
+            registrar:
+              redeem_callback: /registrar/redeem_callback
+        gm-rcm-external-service:
+          uri: http://localhost:9000/krungthai-gm-rcm-external-service/api
+          paths:
+            registrar:
+              savebondredeem: /registrar/savebondredeem
+        gm-rcm-report-service:
+          uri: http://localhost:9000/krungthai-gm-rcm-report-service/api
+          paths:
+            report:
+              bo-deal-finder: /report/bo-deal-finder
+              fo-deal-finder: /report/fo-deal-finder
+              acct-deal-finder: /report/acct-deal-finder
+              stn-trans-cashflow: /report/stn-trans-cashflow
+              stn-trans-mtm: /report/stn-trans-mtm
+              search-symbol-summary: /report/search-symbol-summary
+              get-stn-trans: /report/get-stn-trans
+              get-stn-trans-view: /report/get-stn-trans-view
+              get-map-deal-reference: /report/get-map-deal-reference
+              search-split-margin: /report/search-split-margin

@@ -1,0 +1,84 @@
+pipeline {
+	environment {
+	    site = 'uat'
+		registry = "kcshbr83.kcs"
+		imageName = "gm-rcm-gateway-service"
+		namespace = "gm-rcm-$site"
+		fadPath = "summit-retail-nonprod"
+		deployment = "gm-rcm-gateway-service-deployment"
+		majorbuild= "1"
+		minorbuild= "1"
+		buildversion = "$majorbuild.$minorbuild.${BUILD_NUMBER}"
+	}
+	agent any
+	stages {
+		stage('Pull Request') {
+            steps {
+                // Pull the source and test a merge
+//                 git branch: 'develop', credentialsId: '519be104-c9fa-4fe9-8bd7-a1ba3ae3ee63', url: 'https://vayuscmdev.ktbcs.co.th/gme-project/cbo/cashbookingonline-gmapi.git'
+                checkout scm
+            }
+        }
+
+		stage('Build') {
+			agent {
+				docker {
+				    registryUrl 'https://${registry}'
+				    registryCredentialsId '9d9c3cd3-adab-4cdf-af06-f1cabf50078e'
+					image 'docker-hub/jelastic/maven:3.9.5-openjdk-21'
+					args '-v /data/mvn/.m2:/root/.m2 -u root --privileged'
+					reuseNode true
+				}
+			}
+			steps {
+				sh '''
+				pwd
+				mvn -s /root/.m2/settings.xml clean install -DskipTests
+				chown -hR 989 .
+				chgrp -hR 985 .
+				ls target
+				'''
+				stash includes: 'target/gm-rcm-gateway-service-0.0.1-SNAPSHOT.jar', name: 'targetfiles'
+			}
+		}
+
+
+		stage('Build DockerFile') {
+			steps {
+			   script {
+			      withDockerRegistry(credentialsId: '9d9c3cd3-adab-4cdf-af06-f1cabf50078e', url: "http://${registry}") {
+			         sh '''
+				     pwd
+				     '''
+				     withDockerRegistry(credentialsId: '9d9c3cd3-adab-4cdf-af06-f1cabf50078e', url: "http://${registry}") {
+						unstash 'targetfiles'
+						a = docker.build("${env.registry}" + "/" +"${fadPath}" + "/" + "${namespace}" + "/"+ "${env.imageName}" + ":"+"${env.buildversion}", "-f ./deployment/Dockerfile .")
+					 }
+					 a.push()
+				   }
+				   sh "docker rmi ${env.registry}/${fadPath}/${namespace}/${env.imageName}:${env.buildversion}"
+			   }
+			}
+		}
+
+		stage('deploy kubernetes') {
+			steps {
+				sshagent (credentials: ['gmrcm01']) {
+                    withCredentials([usernamePassword(credentialsId: "ocp_gmrcm01", usernameVariable: 'user', passwordVariable: 'password')]){
+						sh "ssh -o StrictHostKeyChecking=no -l gmrcm01 100.127.169.70 oc login https://api.gmvayu1x.ktbcs:6443 -u $user -p $password --insecure-skip-tls-verify=true"
+                        sh 'ssh -o StrictHostKeyChecking=no -l gmrcm01 100.127.169.70 kubectl -n ${namespace} set image deployment/${deployment} ${imageName}=$registry/${fadPath}/${namespace}/$imageName:$buildversion '
+				        sh '''
+                                ssh -o StrictHostKeyChecking=no gmrcm01@100.127.169.70 \
+                                "kubectl -n ${namespace} apply -f -" < deployment/$site/configmap.yaml
+                            '''
+				   }
+				}
+			}
+		}
+	}
+    post {
+       always {
+          cleanWs()
+       }
+    }
+}
